@@ -1,0 +1,9 @@
+{
+  "id": "notes",
+  "name": "备忘录",
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "backend": "app.js",
+  "description": "后端用 SQLite 存数据、用 fs 导出文本；数据只在自己的 apps/notes/ 里。"
+}

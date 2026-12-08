@@ -1,7 +1,7 @@
 # 口袋小程序 · PocketMini
 
-> Android 手机上的小程序宿主。一个 74 KB 的 APK：大图标启动台 + 双 WebView 容器 + 自带 MCP 服务。
-> 直接下载：[dist/PocketMini-v0.2.0.apk](dist/PocketMini-v0.2.0.apk)
+> Android 手机上的小程序宿主。一个 83 KB 的 APK：大图标启动台 + 双 WebView 容器 + 自带 MCP 服务。
+> 直接下载：[dist/PocketMini-v0.3.0.apk](dist/PocketMini-v0.3.0.apk)
 
 <p>
   <img src="docs/screenshots/launcher.png" width="240" alt="启动台">
@@ -13,7 +13,7 @@ Android 手机上的**小程序宿主**：打开 App 看到一排大图标，点
 电脑上的 agent 可以通过 **MCP** 或 HTTP 直接把小程序推到手机上并启动。
 
 ```
-┌────────────────────────── 手机 App（一个 APK，纯 Java，54 KB）──────────────────────────┐
+┌────────────────────────── 手机 App（一个 APK，纯 Java，83 KB）──────────────────────────┐
 │  启动台 WebView            小程序界面 WebView            隐藏 JS 运行时 WebView          │
 │  shell/index.html   消息    apps/<id>/index.html   消息    runtime.js + apps/<id>/app.js  │
 │  大图标 / 进度条     ◄────  (DOM，随便写 HTML)     ────►  (V8，node 风格 shim，无 DOM)   │
@@ -29,7 +29,7 @@ Android 手机上的**小程序宿主**：打开 App 看到一排大图标，点
 ## 为什么是这套方案
 
 - **不引入 QuickJS / Node 二进制**：Android WebView 自带 V8，直接用第二个隐藏 WebView 当后端容器。
-  APK 只有 54 KB，冷启动快，跨机型稳定。
+  APK 只有 83 KB，冷启动快，跨机型稳定。
 - **前端就是 WebView**：小程序界面是普通 HTML/CSS/JS，不需要学新框架。
 - **两层隔离**：界面层拿不到后端闭包，后端层拿不到 DOM，只能通过消息通信——这就是最小可用的"容器"。
 - **一个 HTTP 服务搞定推送**：不需要数据线、adb、扫码。
@@ -42,13 +42,16 @@ Android 手机上的**小程序宿主**：打开 App 看到一排大图标，点
 | 点开小程序 → 真实进度（读清单 / 起运行时 / 跑后端 / 载界面 / 就绪） | ✅ |
 | 双容器：界面 WebView + 隐藏 JS 运行时（V8） | ✅ |
 | 小程序后端 API：`mini.send/onMessage`、`fs`、`storage`、`fetch`、`require`、`setInterval` | ✅ |
+| 本地 SQLite：`mini.db.open/query/exec/tables`，只读打开，句柄绑定小程序 | ✅ |
+| 文件系统：`fs.stat/mkdir/rename/copy/append/readBase64/writeBase64` | ✅ |
+| 小程序隔离：独立目录、路径越界拦截、跨 app 句柄拒绝、退出即回收 | ✅ |
 | 系统能力：传感器、拍照、选文件、另存为、分享、通知、共享存储、multipart 上传 | ✅ |
 | 每个小程序独立目录 + 键值存储 + 路径越界拦截 | ✅ |
 | 自带 HTTP 服务（默认 8790）与 **MCP**（`POST /mcp`，JSON-RPC） | ✅ |
 | 电脑 CLI：`status/list/deploy/launch/rm/logs/shot` | ✅ |
 | MCP stdio 桥，给 Claude Desktop 之类的 agent 直接用 | ✅ |
 | 截图接口（agent 可以确认画面真的渲染出来了） | ✅ |
-| 内置三个示例：`hello`、`counter`、`system`（系统能力） | ✅ |
+| 内置四个示例：`hello`、`counter`、`system`（系统能力）、`notes`（SQLite） | ✅ |
 | iOS / 后台常驻 / 签名校验 | ❌ 未做 |
 
 ## 构建
@@ -160,6 +163,23 @@ mini.onMessage(function (data) {
 ```
 
 后端可用：`console`、`setTimeout/setInterval`、`require("fs"|"storage"|"http"|"path")`、`fetch`、`mini.fetch`。
+
+SQLite 与文件（后端层，同步 API）：
+
+```js
+const db = mini.db.open("data/notes.db");
+db.exec("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, text TEXT)");
+db.exec("INSERT INTO notes(text) VALUES(?)", ["第一条"]);
+db.query("SELECT * FROM notes ORDER BY id DESC LIMIT 20");   // [{id, text}]
+db.tables(); db.close();
+
+const fs = require("fs");
+fs.mkdir("data");
+fs.append("data/log.txt", "hi\n");
+fs.stat("data/log.txt"); fs.copy("data/log.txt", "data/a.txt");
+```
+
+数据只在自己的 `apps/<id>/` 里；路径越界、跨小程序拿句柄都会被拒。
 
 系统能力（界面层和后端层都有，全部是 Promise）：
 

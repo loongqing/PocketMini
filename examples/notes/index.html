@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>备忘录</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 56px);
+    background: #0B0F14; color: #E8EEF5;
+    background-image: radial-gradient(560px 340px at 90% -8%, rgba(240,180,41,.12), transparent 62%);
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  h1 { font-size: 21px; margin: 2px 0 4px; }
+  .sub { font-size: 11px; color: #7E8B98; margin: 0 0 16px; font-variant-numeric: tabular-nums; }
+  .add { display: flex; gap: 8px; margin-bottom: 14px; }
+  input {
+    flex: 1; padding: 13px 14px; border-radius: 14px; font: inherit; font-size: 14px;
+    background: #141A22; border: 1px solid rgba(255,255,255,.08); color: #E8EEF5; outline: none;
+  }
+  input::placeholder { color: #5F6B76; }
+  button {
+    padding: 0 18px; border-radius: 14px; font: inherit; font-size: 14px; font-weight: 600;
+    background: linear-gradient(120deg, #F0B429, #2DD4BF); color: #06121A; border: 0;
+  }
+  button:active { transform: scale(.97); }
+  .item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 13px 14px; margin-bottom: 8px; border-radius: 14px;
+    background: #141A22; border: 1px solid rgba(255,255,255,.06);
+    animation: rise .2s ease both;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+  .text { font-size: 13.5px; line-height: 1.45; word-break: break-word; }
+  .time { font-size: 10px; color: #5F6B76; margin-top: 3px; }
+  .del { flex: none; width: 32px; height: 32px; border-radius: 10px; background: rgba(248,113,113,.12); color: #FCA5A5; border: 0; font-size: 16px; }
+  .empty { padding: 28px; text-align: center; color: #5F6B76; font-size: 12.5px; }
+  .foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px); background: linear-gradient(180deg, rgba(11,15,20,0), #0B0F14 40%); font-size: 10.5px; color: #5F6B76; text-align: center; }
+  .foot b { color: #8FA6B5; font-weight: 500; }
+</style>
+</head>
+<body>
+<h1>备忘录</h1>
+<p class="sub" id="sub">SQLite · data/notes.db</p>
+
+<div class="add">
+  <input id="input" placeholder="写点什么…" enterkeyhint="done">
+  <button id="add">添加</button>
+</div>
+
+<div id="list"></div>
+
+<div class="foot">数据只存在 <b>apps/notes/</b>，导出会写 <b>data/notes.txt</b></div>
+
+<script src="_bridge.js"></script>
+<script>
+  var listEl = document.getElementById("list");
+  var input = document.getElementById("input");
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+
+  function render(rows) {
+    if (!rows || !rows.length) {
+      listEl.innerHTML = '<div class="empty">还没有记录</div>';
+      return;
+    }
+    listEl.innerHTML = rows.map(function (r) {
+      var d = new Date(r.created);
+      return '<div class="item"><div><div class="text">' + esc(r.text) + '</div><div class="time">' +
+        d.toLocaleString("zh-CN") + '</div></div><button class="del" data-id="' + r.id + '">×</button></div>';
+    }).join("");
+  }
+
+  listEl.addEventListener("click", function (e) {
+    var b = e.target.closest(".del");
+    if (b) mini.send("del", { id: Number(b.dataset.id) });
+  });
+
+  document.getElementById("add").onclick = function () {
+    var t = input.value.trim();
+    if (!t) return;
+    input.value = "";
+    mini.send("add", { text: t });
+  };
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") document.getElementById("add").click();
+  });
+
+  mini.on("list", function (d) {
+    render(d.rows);
+    document.getElementById("sub").textContent = "SQLite · " + d.db + " · " + (d.rows ? d.rows.length : 0) + " 条";
+  });
+
+  mini.send("list", {});
+  mini.ready();
+</script>
+</body>
+</html>

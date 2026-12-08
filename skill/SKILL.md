@@ -166,6 +166,46 @@ await mini.upload(mini.host + "/api/echo", { file: photo.path, field: "photo", f
 | 传感器回调太密 | 已节流到 ~90ms；还嫌快就在回调里自己丢帧 |
 | 上传 404/500 | 检查 `mini.host`（宿主地址）和字段名 `field` |
 
+## 3.6 SQLite 与隔离
+
+```js
+// 后端层（同步 API，出错抛异常）
+const db = mini.db.open("data/app.db");                 // 只能在自己 apps/<id>/ 里
+db.exec("CREATE TABLE IF NOT EXISTS t (id INTEGER PRIMARY KEY, v TEXT)");
+const r = db.exec("INSERT INTO t(v) VALUES(?)", ["hi"]); // {changes, lastId}
+const rows = db.query("SELECT * FROM t WHERE id > ?", [0]);
+db.tables();                                            // ["t"]
+db.close();
+
+// 只读打开已有的库（比如从 storage 拷进来的）
+const ro = mini.db.open("data/imported.db", { readOnly: true });
+```
+
+```js
+const fs = require("fs");
+fs.mkdir("data"); fs.writeFile("data/a.txt","hi"); fs.append("data/a.txt","!");
+fs.stat("data/a.txt"); fs.copy("data/a.txt","data/b.txt");
+fs.rename("data/b.txt","data/c.txt"); fs.readdir("data");
+fs.readBase64("data/x.bin"); fs.writeBase64("data/x.bin", b64);
+```
+
+隔离规则（写代码时可以直接依赖）：
+
+- 文件/数据库路径都必须在 `apps/<id>/` 内，`..`、绝对路径、软链接越界一律报错；
+- 数据库句柄记着自己属于哪个小程序，别的 app 拿到句柄也用不了；
+- 关闭小程序时宿主自动关掉所有 db 会话和传感器；
+- 查询最多 5000 行、单字段 64KB，BLOB 以 base64 返回；
+- `mini.storage` 是共享存储，**不隔离**，只在用户授权后可用。
+
+坑：
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
+| `数据库不存在` | 只读打开不存在的文件会报这个；先用写模式建库 |
+| 查到 `null` | SQL NULL 会变成 JS `null`，不是 `undefined` |
+| 数字参数变字符串 | `query` 走 `rawQuery(String[])`，SQLite 按列亲和性转换；要精确类型就写进 SQL 或改表结构 |
+| 想查系统里的库 | 先 `mini.storage`/`file.pick` 把文件拷进 `apps/<id>/`，再 `mini.db.open` |
+
 ## 4. 开发回路
 
 ```bash

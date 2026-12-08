@@ -46,7 +46,7 @@ import java.util.concurrent.TimeUnit;
  * 两层之间只通过原生消息总线通信：mini.send -> runtime -> mini.onMessage。
  */
 public class HostActivity extends Activity {
-    public static final String VERSION = "0.2.0";
+    public static final String VERSION = "0.3.0";
 
     private FrameLayout root;
     private WebView shellWeb;
@@ -54,6 +54,7 @@ public class HostActivity extends Activity {
     private WebView rtWeb;
     private AppStore store;
     private SystemApi sysApi;
+    private MiniDb miniDb;
     private Logs logs;
     private MiniHttp http;
     private int port = 0;
@@ -69,6 +70,7 @@ public class HostActivity extends Activity {
         store = new AppStore(this);
         logs = new Logs();
         sysApi = new SystemApi(this);
+        miniDb = new MiniDb(store);
         store.seedBuiltins();
 
         root = new FrameLayout(this);
@@ -290,6 +292,7 @@ public class HostActivity extends Activity {
             current = null;
             booted = false;
             if (sysApi != null) sysApi.stopAll();
+            if (miniDb != null) miniDb.closeAll();
             appWeb.animate().cancel();
             appWeb.setVisibility(View.INVISIBLE);
             appWeb.setAlpha(0f);
@@ -357,6 +360,17 @@ public class HostActivity extends Activity {
             }
         }
         super.onDestroy();
+    }
+
+    private static String dbErr(Throwable e) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", false);
+            o.put("error", String.valueOf(e.getMessage()));
+            return o.toString();
+        } catch (Exception ignored) {
+            return "{\"ok\":false,\"error\":\"db error\"}";
+        }
     }
 
     // ---------------- 状态 / 截图 ----------------
@@ -521,6 +535,47 @@ public class HostActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String dbOpen(String path, boolean readOnly) {
+            try {
+                return miniDb.open(current, path, readOnly).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public String dbQuery(int id, String sql, String params) {
+            try {
+                return miniDb.query(current, id, sql, new JSONArray(params == null ? "[]" : params)).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public String dbExec(int id, String sql, String params) {
+            try {
+                return miniDb.exec(current, id, sql, new JSONArray(params == null ? "[]" : params)).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public String dbTables(int id) {
+            try {
+                return miniDb.tables(current, id).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public void dbClose(int id) {
+            miniDb.close(current, id);
+        }
+
+        @JavascriptInterface
         public String kvGet(String k) {
             return store.kvGet(current, k);
         }
@@ -596,6 +651,72 @@ public class HostActivity extends Activity {
         @JavascriptInterface
         public boolean writeBase64(String path, String data) {
             return store.writeBase64(current, path, data);
+        }
+
+        @JavascriptInterface
+        public String dbOpen(String path, boolean readOnly) {
+            try {
+                return miniDb.open(current, path, readOnly).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public String dbQuery(int id, String sql, String params) {
+            try {
+                return miniDb.query(current, id, sql, new JSONArray(params == null ? "[]" : params)).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public String dbExec(int id, String sql, String params) {
+            try {
+                return miniDb.exec(current, id, sql, new JSONArray(params == null ? "[]" : params)).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public String dbTables(int id) {
+            try {
+                return miniDb.tables(current, id).toString();
+            } catch (Throwable e) {
+                return dbErr(e);
+            }
+        }
+
+        @JavascriptInterface
+        public void dbClose(int id) {
+            miniDb.close(current, id);
+        }
+
+        @JavascriptInterface
+        public String stat(String path) {
+            return store.stat(current, path);
+        }
+
+        @JavascriptInterface
+        public boolean mkdir(String path) {
+            return store.mkdir(current, path);
+        }
+
+        @JavascriptInterface
+        public boolean rename(String from, String to) {
+            return store.rename(current, from, to);
+        }
+
+        @JavascriptInterface
+        public boolean copy(String from, String to) {
+            return store.copy(current, from, to);
+        }
+
+        @JavascriptInterface
+        public boolean append(String path, String text) {
+            return store.append(current, path, text);
         }
 
         @JavascriptInterface

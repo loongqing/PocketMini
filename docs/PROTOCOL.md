@@ -98,6 +98,44 @@ mini.json  index.html  app.js  icon.svg  ...任意静态资源
 
 相机 / 选文件 / 另存为会离开小程序界面进入系统界面，取消时 reject `Error("用户取消")`。
 
+## 3.6 SQLite 与文件系统（后端层为主，界面层也能开库）
+
+```js
+const db = mini.db.open("data/notes.db");            // 相对路径，必须在 apps/<id>/ 里
+db.exec("CREATE TABLE IF NOT EXISTS t (id INTEGER PRIMARY KEY, v TEXT)");
+db.exec("INSERT INTO t(v) VALUES(?)", ["hi"]);       // -> {changes, lastId}
+const rows = db.query("SELECT * FROM t WHERE id > ?", [0]);   // -> [{id,v}, ...]
+db.tables();                                          // ["t"]
+db.close();
+mini.db.open("data/notes.db", { readOnly: true });    // 只读打开
+```
+
+```js
+const fs = require("fs");
+fs.mkdir("data");
+fs.writeFile("data/a.txt", "hello");
+fs.append("data/a.txt", " world");
+fs.stat("data/a.txt");            // {path,name,dir,size,mtime}
+fs.copy("data/a.txt", "data/b.txt");
+fs.rename("data/b.txt", "data/c.txt");
+fs.readdir("data");               // [{name,dir,size}]
+fs.readBase64("data/pic.png");    // 二进制
+fs.writeBase64("data/pic.png", b64);
+fs.unlink("data/a.txt");
+```
+
+### 隔离规则
+
+| 规则 | 实现 |
+| --- | --- |
+| 每个小程序一个目录 | `files/apps/<id>/`，KV 在 `data/kv.json`，库/媒体都在里面 |
+| 路径不能越界 | 原生 `resolve()` 做 canonical path 校验，`..`、绝对路径、符号链接全部拒绝 |
+| 数据库句柄绑定小程序 | 会话记录 `appId`，别的 app 拿到句柄也会被拒（"这个数据库不属于当前小程序"） |
+| 退出即回收 | 关闭小程序时关闭所有 db 会话、停止传感器监听 |
+| 资源上限 | 查询最多 5000 行，单文本字段 64KB，BLOB 以 base64 返回 |
+
+共享存储（`mini.storage`）是**跨小程序**的，属于用户主动授权的公共区域，不在隔离范围内。
+
 ## 4. 启动时序
 
 | 进度 | 阶段 | 触发 |
@@ -171,6 +209,8 @@ mini.json  index.html  app.js  icon.svg  ...任意静态资源
 相机用系统相机 Intent，**不申请 CAMERA 权限**；选文件 / 另存用 SAF，不需要存储权限。
 
 ## 7. 已知限制
+
+- 数据库只支持小程序自己目录里的文件；想查系统里的库，先 `fs`/`storage` 把文件拷进来再 `mini.db.open`。
 
 - 无鉴权、无 TLS、无会话管理（MCP 的 `Mcp-Session-Id` 未实现）。
 - 并发安装同一 id 没有加锁，别同时推两次。

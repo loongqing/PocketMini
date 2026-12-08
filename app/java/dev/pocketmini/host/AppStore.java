@@ -325,6 +325,81 @@ public final class AppStore {
         }
     }
 
+    /** 给 MiniDb 用：解析到沙箱内的真实文件。 */
+    public File file(String id, String rel) throws IOException {
+        return resolve(id, rel);
+    }
+
+    public String stat(String id, String rel) {
+        try {
+            File f = resolve(id, rel);
+            if (!f.exists()) return null;
+            JSONObject o = new JSONObject();
+            o.put("path", rel);
+            o.put("name", f.getName());
+            o.put("dir", f.isDirectory());
+            o.put("size", f.isDirectory() ? 0 : f.length());
+            o.put("mtime", f.lastModified());
+            return o.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public boolean mkdir(String id, String rel) {
+        try {
+            File f = resolve(id, rel);
+            return f.isDirectory() || f.mkdirs();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public boolean rename(String id, String from, String to) {
+        try {
+            File a = resolve(id, from);
+            File b = resolve(id, to);
+            if (!a.exists()) return false;
+            File p = b.getParentFile();
+            if (p != null && !p.exists() && !p.mkdirs()) return false;
+            return a.renameTo(b);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public boolean copy(String id, String from, String to) {
+        try {
+            File a = resolve(id, from);
+            File b = resolve(id, to);
+            if (!a.isFile()) return false;
+            if (a.length() > 64L * 1024 * 1024) return false;
+            File p = b.getParentFile();
+            if (p != null && !p.exists() && !p.mkdirs()) return false;
+            writeBytes(b, readBytes(a));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public boolean append(String id, String rel, String text) {
+        try {
+            File f = resolve(id, rel);
+            File p = f.getParentFile();
+            if (p != null && !p.exists()) p.mkdirs();
+            FileOutputStream out = new FileOutputStream(f, true);
+            try {
+                out.write((text == null ? "" : text).getBytes(StandardCharsets.UTF_8));
+            } finally {
+                try { out.close(); } catch (IOException ignored) {}
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     // ---- 键值存储 ----
 
     private JSONObject kvFile(String id) {

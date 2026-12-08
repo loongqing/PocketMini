@@ -112,6 +112,34 @@
   };
   mini.upload = function (url, opts) { return sysCall("net.upload", merge({ url: url }, opts)); };
 
+  // ---------- SQLite（只能打开 apps/<id>/ 里的 db，句柄绑定小程序）----------
+  function dbParse(s) {
+    var r;
+    try { r = JSON.parse(s || "{}"); } catch (e) { r = { ok: false, error: "原生返回解析失败" }; }
+    if (!r.ok) throw new Error(r.error || "数据库操作失败");
+    return r;
+  }
+
+  mini.db = {
+    open: function (path, opts) {
+      var h = dbParse(N.dbOpen(String(path || "data/app.db"), !!(opts && opts.readOnly)));
+      return {
+        id: h.id,
+        path: h.path,
+        version: h.version,
+        query: function (sql, params) {
+          return dbParse(N.dbQuery(h.id, String(sql), JSON.stringify(params || []))).rows;
+        },
+        exec: function (sql, params) {
+          var r = dbParse(N.dbExec(h.id, String(sql), JSON.stringify(params || [])));
+          return { changes: r.changes, lastId: r.lastId };
+        },
+        tables: function () { return dbParse(N.dbTables(h.id)).tables; },
+        close: function () { N.dbClose(h.id); }
+      };
+    }
+  };
+
   mini.host = N.host ? N.host() : "";
 
   window.mini = mini;
