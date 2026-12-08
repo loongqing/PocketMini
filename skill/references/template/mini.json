@@ -1,0 +1,9 @@
+{
+  "id": "template",
+  "name": "模板小程序",
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "backend": "app.js",
+  "description": "复制这个目录改个 id 就能开始写。"
+}

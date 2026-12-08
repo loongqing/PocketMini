@@ -1,0 +1,10 @@
+{
+  "id": "hello",
+  "name": "你好，小程序",
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "backend": "app.js",
+  "description": "最小示例：界面层发消息，后端层回消息，顺带显示宿主环境信息。",
+  "builtin": true
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>你好，小程序</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 18px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    background: #0B0F14; color: #E8EEF5;
+    background-image: radial-gradient(560px 340px at 90% -6%, rgba(45,212,191,.16), transparent 62%);
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  main { max-width: 520px; margin: 0 auto; }
+  .badge {
+    display: inline-block; padding: 5px 10px; border-radius: 999px; font-size: 11px;
+    color: #7FE3D4; background: rgba(45,212,191,.1); border: 1px solid rgba(45,212,191,.25);
+  }
+  h1 { font-size: 24px; margin: 12px 0 8px; letter-spacing: .2px; }
+  .lead { margin: 0 0 20px; font-size: 13px; line-height: 1.6; color: #8A97A6; }
+  .card {
+    padding: 14px 16px; border-radius: 18px; background: #141A22;
+    border: 1px solid rgba(255,255,255,.07); margin-bottom: 14px;
+  }
+  .row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 12.5px; }
+  .k { color: #7E8B98; }
+  .v { color: #CFE3EE; font-variant-numeric: tabular-nums; }
+  button {
+    width: 100%; padding: 14px; border-radius: 16px; font: inherit; font-size: 14px;
+    color: #06121A; background: linear-gradient(120deg, #2DD4BF, #38BDF8);
+    border: 0; font-weight: 600; margin-bottom: 14px;
+  }
+  button:active { opacity: .82; }
+  .log { min-height: 140px; font-size: 12px; line-height: 1.7; }
+  .line { padding: 7px 10px; border-radius: 10px; margin-bottom: 6px; background: rgba(255,255,255,.04); }
+  .line.me { color: #9AD9F0; }
+  .line.ok { color: #86E7C4; }
+  .line.time { color: #5F6B76; font-size: 11px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">双容器 JS 小程序</span>
+  <h1>你好，小程序</h1>
+  <p class="lead">界面跑在这个 WebView 里，后端逻辑跑在宿主的隐藏 JS 运行时里。两边只通过消息通信，互不共享 DOM。</p>
+
+  <section class="card">
+    <div class="row"><span class="k">小程序 id</span><span class="v" id="appId">-</span></div>
+    <div class="row"><span class="k">后端文件</span><span class="v" id="backend">-</span></div>
+    <div class="row"><span class="k">后端已运行</span><span class="v" id="uptime">-</span></div>
+  </section>
+
+  <button id="ping">给后端发一条消息</button>
+  <div class="log" id="log"></div>
+</main>
+
+<script src="_bridge.js"></script>
+<script>
+  var logEl = document.getElementById("log");
+
+  function line(cls, text) {
+    var d = document.createElement("div");
+    d.className = "line " + cls;
+    d.textContent = text;
+    logEl.prepend(d);
+  }
+
+  document.getElementById("appId").textContent = mini.id || "-";
+  document.getElementById("backend").textContent = mini.manifest.backend || "app.js";
+
+  mini.onMessage(function (data) {
+    line("ok", "后端 → 界面： " + data.text);
+    document.getElementById("uptime").textContent = (data.uptime || 0) + " ms";
+  });
+
+  document.getElementById("ping").addEventListener("click", function () {
+    var t = new Date().toLocaleTimeString("zh-CN");
+    line("me", "界面 → 后端： ping " + t);
+    mini.send("ping", { text: t });
+  });
+
+  line("time", "页面已渲染，正在唤醒后端…");
+  mini.send("ping", { text: "页面加载完成" });
+  mini.ready();
+</script>
+</body>
+</html>

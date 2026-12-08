@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>模板小程序</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 18px;
+    background: #0B0F14; color: #E8EEF5;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { color: #8A97A6; font-size: 13px; line-height: 1.6; }
+  button {
+    width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 16px;
+    font: inherit; font-size: 14px; font-weight: 600; color: #06121A;
+    background: linear-gradient(120deg, #2DD4BF, #38BDF8);
+  }
+  #log { margin-top: 14px; font-size: 12px; line-height: 1.7; color: #9AD9F0; }
+</style>
+</head>
+<body>
+<h1>模板小程序</h1>
+<p>界面在可见 WebView，逻辑在隐藏 JS 运行时。改 mini.json 的 id 和 name 就能推送到手机。</p>
+<button id="ping">给后端发一条消息</button>
+<div id="log"></div>
+
+<script src="_bridge.js"></script>
+<script>
+  var logEl = document.getElementById("log");
+  function line(t) { var d = document.createElement("div"); d.textContent = t; logEl.prepend(d); }
+
+  mini.onMessage(function (data) {
+    line("后端 → 界面：" + data.text + "（" + data.at + "）");
+  });
+
+  document.getElementById("ping").onclick = function () {
+    var t = new Date().toLocaleTimeString("zh-CN");
+    line("界面 → 后端：" + t);
+    mini.send("ping", { text: t });
+  };
+
+  mini.send("ping", { text: "页面刚打开" });
+  mini.ready();
+</script>
+</body>
+</html>

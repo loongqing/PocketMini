@@ -1,0 +1,10 @@
+{
+  "id": "counter",
+  "name": "计数器",
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "backend": "app.js",
+  "description": "后端用 storage 模块把数字写进手机文件，重开小程序还在。",
+  "builtin": true
+}

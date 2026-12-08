@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>系统能力</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    background: #0B0F14; color: #E8EEF5;
+    background-image: radial-gradient(560px 340px at 92% -6%, rgba(45,212,191,.14), transparent 62%);
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  h1 { font-size: 21px; margin: 4px 0 4px; }
+  .lead { margin: 0 0 18px; font-size: 12px; color: #8A97A6; line-height: 1.6; }
+  .card {
+    background: #141A22; border: 1px solid rgba(255,255,255,.07);
+    border-radius: 18px; padding: 14px; margin-bottom: 12px;
+  }
+  h2 { font-size: 13px; margin: 0 0 10px; color: #CFE3EE; font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  button {
+    flex: 1 1 0; min-width: 84px; padding: 11px 8px; border-radius: 12px; font: inherit; font-size: 12px;
+    background: rgba(255,255,255,.06); color: #DCE7F0; border: 1px solid rgba(255,255,255,.08);
+  }
+  button.primary { background: linear-gradient(120deg, #2DD4BF, #38BDF8); color: #06121A; border: 0; font-weight: 600; }
+  button:active { transform: scale(.97); }
+  .out {
+    margin: 6px 0 0; padding: 9px 10px; border-radius: 10px; background: rgba(0,0,0,.28);
+    font-size: 11px; line-height: 1.6; color: #9FB0C0; white-space: pre-wrap; word-break: break-all;
+    max-height: 130px; overflow: auto;
+  }
+  img.preview {
+    width: 100%; height: 150px; object-fit: cover; border-radius: 12px; margin-top: 8px;
+    background: #0B0F14; border: 1px solid rgba(255,255,255,.06);
+  }
+  .hint { font-size: 10.5px; color: #5F6B76; margin-top: 6px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>系统能力</h1>
+<p class="lead">这些调用都会弹系统界面或申请权限，拒绝/取消会走 catch。全部是 Promise。</p>
+
+<section class="card">
+  <h2>传感器</h2>
+  <div class="row">
+    <button data-sensor="accelerometer">加速度</button>
+    <button data-sensor="light">光线</button>
+    <button data-sensor="proximity">距离</button>
+    <button data-sensor="gyroscope">陀螺仪</button>
+  </div>
+  <div class="row">
+    <button class="primary" id="stopSensor">停止</button>
+  </div>
+  <pre class="out" id="sensorOut">点上面任一传感器开始读数</pre>
+</section>
+
+<section class="card">
+  <h2>相机</h2>
+  <div class="row">
+    <button class="primary" id="takePhoto">拍照</button>
+    <button id="uploadPhoto">上传到宿主</button>
+  </div>
+  <pre class="out" id="photoOut">还没有照片</pre>
+  <img class="preview" id="photoImg" alt="" hidden>
+</section>
+
+<section class="card">
+  <h2>文件</h2>
+  <div class="row">
+    <button id="pickFile">选择文件</button>
+    <button id="saveFile">另存为…</button>
+    <button id="shareFile">分享</button>
+  </div>
+  <pre class="out" id="fileOut">选一个文件，或者先拍张照</pre>
+</section>
+
+<section class="card">
+  <h2>通知</h2>
+  <div class="row">
+    <button class="primary" id="notifyBtn">发一条通知</button>
+  </div>
+  <pre class="out" id="notifyOut">Android 13+ 会先申请通知权限</pre>
+</section>
+
+<section class="card">
+  <h2>共享存储</h2>
+  <div class="row">
+    <button id="storageStatus">查权限</button>
+    <button id="storageReq">申请</button>
+    <button id="storageWrite">写文件</button>
+  </div>
+  <pre class="out" id="storageOut">写入 Download/pocketmini-demo.txt</pre>
+</section>
+
+<div class="hint">上传会发到宿主的 /api/echo，返回收到多少字节，用来验证 multipart 是否正常。</div>
+
+<script src="_bridge.js"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var lastFile = null;
+  var watch = null;
+
+  function say(el, text) { $(el).textContent = text; }
+  function fail(el, err) { $(el).textContent = "✗ " + (err && err.message ? err.message : err); }
+
+  // 传感器
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sensor]"), function (btn) {
+    btn.onclick = function () {
+      if (watch) { watch.stop(); watch = null; }
+      var type = btn.dataset.sensor;
+      var n = 0;
+      watch = mini.sensors.watch(type, function (d) {
+        if (d.event === "started") { say("sensorOut", "开始：" + d.sensor + "（" + d.delayMs + "ms 一次）"); return; }
+        n++;
+        var v = d.values && d.values.length > 1
+          ? "x=" + d.values[0].toFixed(2) + "  y=" + d.values[1].toFixed(2) + "  z=" + d.values[2].toFixed(2)
+          : "value=" + Number(d.value).toFixed(2);
+        say("sensorOut", type + "  #" + n + "\n" + v + "\n t=" + d.t);
+      });
+    };
+  });
+  $("stopSensor").onclick = function () {
+    if (watch) { watch.stop(); watch = null; say("sensorOut", "已停止"); }
+  };
+
+  // 相机
+  $("takePhoto").onclick = async function () {
+    try {
+      var r = await mini.camera.take();
+      lastFile = r.path;
+      var img = $("photoImg");
+      img.src = r.url;
+      img.hidden = false;
+      say("photoOut", r.path + "\n" + (r.bytes / 1024).toFixed(0) + " KB");
+    } catch (e) { fail("photoOut", e); }
+  };
+
+  $("uploadPhoto").onclick = async function () {
+    if (!lastFile) return say("photoOut", "先拍一张");
+    try {
+      say("photoOut", "上传中…");
+      var r = await mini.upload(mini.host + "/api/echo", {
+        file: lastFile, field: "photo", fields: { from: "system-demo" }
+      });
+      say("photoOut", "HTTP " + r.status + "\n" + r.body);
+    } catch (e) { fail("photoOut", e); }
+  };
+
+  // 文件
+  $("pickFile").onclick = async function () {
+    try {
+      var r = await mini.file.pick({ mime: "*/*" });
+      lastFile = r.path;
+      say("fileOut", r.name + "\n" + (r.bytes / 1024).toFixed(1) + " KB\n" + r.path);
+    } catch (e) { fail("fileOut", e); }
+  };
+
+  $("saveFile").onclick = async function () {
+    if (!lastFile) return say("fileOut", "先选文件或拍照");
+    try {
+      var r = await mini.file.save({ name: "pocketmini-export", path: lastFile });
+      say("fileOut", "已保存：" + r.name + "\n" + r.uri);
+    } catch (e) { fail("fileOut", e); }
+  };
+
+  $("shareFile").onclick = async function () {
+    if (!lastFile) return say("fileOut", "先选文件或拍照");
+    try { await mini.file.share(lastFile); say("fileOut", "已打开分享面板"); }
+    catch (e) { fail("fileOut", e); }
+  };
+
+  // 通知
+  $("notifyBtn").onclick = async function () {
+    try {
+      var r = await mini.notify({ title: "来自小程序", body: "这是一条系统通知 · " + new Date().toLocaleTimeString("zh-CN") });
+      say("notifyOut", "已发送，id=" + r.id);
+    } catch (e) { fail("notifyOut", e); }
+  };
+
+  // 存储
+  $("storageStatus").onclick = async function () {
+    try {
+      var s = await mini.storage.status();
+      say("storageOut", "granted=" + s.granted + "\nsdk=" + s.sdk + "\nroot=" + s.root);
+    } catch (e) { fail("storageOut", e); }
+  };
+  $("storageReq").onclick = async function () {
+    try {
+      var s = await mini.storage.request();
+      say("storageOut", "已授权\nroot=" + s.root);
+    } catch (e) { fail("storageOut", e); }
+  };
+  $("storageWrite").onclick = async function () {
+    try {
+      var s = await mini.storage.status();
+      var r = await mini.storage.write(s.root + "/Download/pocketmini-demo.txt", {
+        text: "hello from pocketmini " + new Date().toISOString()
+      });
+      say("storageOut", "已写入 " + r.bytes + " 字节\n" + r.path);
+    } catch (e) { fail("storageOut", e); }
+  };
+
+  mini.ready();
+</script>
+</body>
+</html>

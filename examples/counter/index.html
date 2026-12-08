@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>计数器</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px 18px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    background: #0B0F14; color: #E8EEF5;
+    background-image: radial-gradient(600px 400px at 80% 0%, rgba(129,140,248,.16), transparent 60%);
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  .card { width: 100%; max-width: 420px; text-align: center; }
+  .label { font-size: 11px; letter-spacing: 2.5px; color: #7E8B98; text-transform: uppercase; }
+  .num {
+    font-size: 88px; font-weight: 700; line-height: 1.05; margin: 10px 0 4px;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(120deg, #E2F7FF, #818CF8);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .at { font-size: 11.5px; color: #5F6B76; min-height: 16px; }
+  .btns { display: flex; gap: 10px; margin-top: 26px; }
+  button {
+    flex: 1; padding: 15px 0; border-radius: 16px; font: inherit; font-size: 14px; font-weight: 600;
+    background: rgba(255,255,255,.06); color: #DCE7F0; border: 1px solid rgba(255,255,255,.08);
+  }
+  button.primary { background: linear-gradient(120deg, #818CF8, #2DD4BF); color: #06121A; border: 0; }
+  button:active { transform: scale(.97); }
+  .tip { margin-top: 20px; font-size: 11.5px; color: #5F6B76; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label">Counter</div>
+  <div class="num" id="num">0</div>
+  <div class="at" id="at">等待后端…</div>
+  <div class="btns">
+    <button id="plus1" class="primary">+1</button>
+    <button id="plus10">+10</button>
+  </div>
+  <div class="btns">
+    <button id="reset">清零</button>
+  </div>
+  <div class="tip">数字由后端写进手机文件，退出再进来还在。<br>界面只负责显示，逻辑全在 app.js。</div>
+</div>
+
+<script src="_bridge.js"></script>
+<script>
+  var numEl = document.getElementById("num");
+  var atEl = document.getElementById("at");
+
+  mini.onMessage(function (d) {
+    if (!d || typeof d.count !== "number") return;
+    numEl.textContent = d.count;
+    atEl.textContent = "后端更新于 " + (d.at || "");
+  });
+
+  document.getElementById("plus1").onclick = function () { mini.send("inc", { by: 1 }); };
+  document.getElementById("plus10").onclick = function () { mini.send("inc", { by: 10 }); };
+  document.getElementById("reset").onclick = function () { mini.send("reset", {}); };
+
+  mini.send("sync", {});
+  mini.ready();
+</script>
+</body>
+</html>

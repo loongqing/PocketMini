@@ -1,0 +1,9 @@
+{
+  "id": "system",
+  "name": "系统能力",
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "backend": "app.js",
+  "description": "传感器、拍照、选文件、另存为、分享、通知、存储权限、multipart 上传。"
+}
