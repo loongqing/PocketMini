@@ -206,6 +206,24 @@ fs.readBase64("data/x.bin"); fs.writeBase64("data/x.bin", b64);
 | 数字参数变字符串 | `query` 走 `rawQuery(String[])`，SQLite 按列亲和性转换；要精确类型就写进 SQL 或改表结构 |
 | 想查系统里的库 | 先 `mini.storage`/`file.pick` 把文件拷进 `apps/<id>/`，再 `mini.db.open` |
 
+## 3.7 多页面与返回
+
+```js
+mini.navigate("about.html");   // 本小程序内的相对路径
+mini.back();                   // 返回上一页，栈空则回启动台
+mini.canBack();                // true/false
+mini.fullscreen(true);         // 隐藏宿主顶栏（false 再显示）
+```
+
+- 顶栏的 `‹` 与系统返回键等价：宿主自己维护页面栈，栈深 > 1 就退一页，否则关掉小程序；
+- `<a href>`、`location.href` 也会入栈（onPageStarted 记的），不用额外处理；
+- 不要指望 `WebView.canGoBack()`：0.5.2 起改用自己的栈，`about:blank` 之类不会混进来；
+- 每个页面都要引 `_bridge.js`（`<script src="_bridge.js"></script>`），否则没有 `window.mini`；
+- `mini.json` 里 `"fullscreen": true` 可以默认全屏；
+- 宿主顶栏占 48dp，页面顶部不用再留安全区。
+
+坑：页面里用相对路径（`./about.html` 或 `about.html` 都行），不要用 `file://` 绝对路径，会被越界校验拒掉。
+
 ## 4. 开发回路
 
 ```bash
@@ -229,6 +247,20 @@ curl -s http://<ip>:8790/api/apps
 curl -s -X POST http://<ip>:8790/api/apps/myapp/launch
 curl -s "http://<ip>:8790/api/logs?limit=50"
 ```
+
+## 4.5 导入导出与管理
+
+- 手机界面：右上角「导入」选 `.pmpkg`；长按小程序 → 详情（版本 / 体积 / 文件数）+ 打开 / 导出 / 删除（两步确认）。
+- 电脑：
+
+```bash
+node tools/miniapp-cli.mjs export hello -o hello.pmpkg --host <ip>
+node tools/miniapp-cli.mjs import hello.pmpkg --host <ip>
+```
+
+- `.pmpkg` 就是 zip，根目录放 `mini.json`；导出不含 `data/`、`media/`、`_bridge.js`；
+- 导入覆盖同 `id`；允许包内套一层目录；解压后上限 96MB；
+- 也可以用 HTTP 直接传：`GET /api/apps/{id}/export`、`POST /api/apps/import`（body 是 zip 字节）。
 
 ## 5. 调试技巧
 

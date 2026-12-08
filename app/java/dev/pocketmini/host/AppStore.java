@@ -18,6 +18,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Iterator;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import java.util.Locale;
 
 /** 小程序仓库：apps/&lt;id&gt;/ 下的文件、清单、键值存储。 */
@@ -231,6 +234,144 @@ public final class AppStore {
         } finally {
             if (in != null) try { in.close(); } catch (IOException ignored) {}
         }
+    }
+
+    /** 体积统计（不含路径以外的东西）。 */
+    public JSONObject stats(String id) {
+        if (manifest(id) == null) return null;
+        long[] acc = new long[]{0, 0};
+        walk(dir(id), acc);
+        JSONObject o = new JSONObject();
+        try {
+            JSONObject m = manifest(id);
+            o.put("id", id);
+            o.put("name", m.optString("name", id));
+            o.put("version", m.optString("version", "1.0.0"));
+            o.put("description", m.optString("description", ""));
+            o.put("bytes", acc[0]);
+            o.put("files", acc[1]);
+            o.put("path", dir(id).getAbsolutePath());
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
+    private void walk(File f, long[] acc) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) walk(k, acc);
+        } else {
+            acc[0] += f.length();
+            acc[1]++;
+        }
+    }
+
+    /** 导出成 pmpkg（就是 zip）：只打包代码与清单，不含 data/ media/。 */
+    public File exportPackage(String id) throws Exception {
+        JSONObject m = manifest(id);
+        if (m == null) throw new Exception("找不到小程序: " + id);
+        String version = m.optString("version", "1.0.0").replaceAll("[^0-9A-Za-z._-]", "_");
+        File out = new File(ctx.getCacheDir(), id + "-" + version + ".pmpkg");
+        deleteRec(out);
+        ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(out));
+        try {
+            writeZip(zos, dir(id), "");
+        } finally {
+            try { zos.close(); } catch (IOException ignored) {}
+        }
+        return out;
+    }
+
+    private void writeZip(ZipOutputStream zos, File base, String rel) throws IOException {
+        File[] kids = base.listFiles();
+        if (kids == null) return;
+        for (File k : kids) {
+            if (rel.isEmpty() && (k.getName().equals("data") || k.getName().equals("media") || k.getName().startsWith("."))) continue;
+            if (k.getName().equals("_bridge.js")) continue;
+            String r = rel.isEmpty() ? k.getName() : rel + "/" + k.getName();
+            if (k.isDirectory()) {
+                writeZip(zos, k, r);
+            } else {
+                zos.putNextEntry(new ZipEntry(r));
+                zos.write(readBytes(k));
+                zos.closeEntry();
+            }
+        }
+    }
+
+    /** 从 pmpkg/zip 导入，覆盖同 id。 */
+    public JSONObject importPackage(InputStream in) throws Exception {
+        File tmp = new File(root, ".import-" + System.currentTimeMillis());
+        if (!tmp.mkdirs()) throw new Exception("无法创建临时目录");
+        long total = 0;
+        ZipInputStream zis = new ZipInputStream(in);
+        try {
+            ZipEntry e;
+            byte[] buf = new byte[32 * 1024];
+            while ((e = zis.getNextEntry()) != null) {
+                String name = e.getName().replace('\\', '/');
+                if (name.endsWith("/")) continue;
+                if (!safeRel(name)) throw new Exception("压缩包里有非法路径: " + name);
+                File f = new File(tmp, name);
+                File parent = f.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) throw new Exception("无法创建目录");
+                FileOutputStream os = new FileOutputStream(f);
+                try {
+                    int n;
+                    while ((n = zis.read(buf)) > 0) {
+                        total += n;
+                        if (total > 96L * 1024 * 1024) throw new Exception("压缩包超过 96MB");
+                        os.write(buf, 0, n);
+                    }
+                } finally {
+                    try { os.close(); } catch (IOException ignored) {}
+                }
+            }
+        } finally {
+            try { zis.close(); } catch (IOException ignored) {}
+        }
+
+        File rootDir = tmp;
+        if (!new File(rootDir, "mini.json").isFile()) {
+            File[] kids = rootDir.listFiles();
+            if (kids != null && kids.length == 1 && kids[0].isDirectory() && new File(kids[0], "mini.json").isFile()) {
+                rootDir = kids[0];
+            }
+        }
+        File mf = new File(rootDir, "mini.json");
+        if (!mf.isFile()) {
+            deleteRec(tmp);
+            throw new Exception("压缩包里没有 mini.json");
+        }
+        JSONObject m;
+        try {
+            m = new JSONObject(readText(mf));
+        } catch (Exception e) {
+            deleteRec(tmp);
+            throw new Exception("mini.json 不是合法 JSON");
+        }
+        String id = m.optString("id", "").trim().toLowerCase(Locale.ROOT);
+        if (!validId(id)) {
+            deleteRec(tmp);
+            throw new Exception("mini.json 的 id 非法（需要小写字母/数字/.-_）");
+        }
+        copyBridge(rootDir);
+        File target = dir(id);
+        deleteRec(target);
+        if (!rootDir.renameTo(target)) {
+            deleteRec(tmp);
+            throw new Exception("安装失败：无法写入 apps/" + id);
+        }
+        if (!rootDir.equals(tmp)) deleteRec(tmp);
+
+        JSONObject res = new JSONObject();
+        res.put("ok", true);
+        res.put("id", id);
+        res.put("name", m.optString("name", id));
+        res.put("version", m.optString("version", "1.0.0"));
+        res.put("bytes", total);
+        return res;
     }
 
     // ---- 沙箱文件系统 ----

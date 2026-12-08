@@ -100,6 +100,31 @@ async function deploy(dir) {
   console.log(`  启动：node tools/miniapp-cli.mjs launch ${res.id} --host ${host}`);
 }
 
+async function exportApp(id) {
+  if (!id) throw new Error("用法：export <id> [-o out.pmpkg]");
+  const res = await fetch(`${base}/api/apps/${encodeURIComponent(id)}/export`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  const out = flag("out", flag("o", `${id}.pmpkg`));
+  await writeFile(out, buf);
+  console.log(`✓ 已导出 ${out}（${(buf.length / 1024).toFixed(1)} KB）`);
+}
+
+async function importApp(file) {
+  if (!file) throw new Error("用法：import <file.pmpkg>");
+  const buf = await readFile(path.resolve(file));
+  const res = await fetch(`${base}/api/apps/import`, {
+    method: "POST",
+    headers: { "content-type": "application/zip" },
+    body: buf,
+  });
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = { error: text }; }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  console.log(`✓ 已导入「${data.name}」(${data.id}) v${data.version}`);
+}
+
 async function launch(id) {
   if (!id) throw new Error("用法：launch <小程序 id>");
   const r = await post(`/api/apps/${encodeURIComponent(id)}/launch`);
@@ -138,6 +163,8 @@ function help() {
   list                               列出手机上的小程序
   deploy <目录>                       推送一个包含 mini.json 的小程序目录
   launch <id>                        在手机上打开小程序
+  export <id> [-o out.pmpkg]         导出小程序包
+  import <file.pmpkg>                导入小程序包（覆盖同 id）
   rm <id>                            删除小程序
   logs [--limit 40]                  读取手机端日志
   shot [-o out.png]                  截屏
@@ -162,6 +189,12 @@ try {
     case "launch":
     case "open":
       await launch(argv[1]);
+      break;
+    case "export":
+      await exportApp(argv[1]);
+      break;
+    case "import":
+      await importApp(argv[1]);
       break;
     case "rm":
     case "remove":

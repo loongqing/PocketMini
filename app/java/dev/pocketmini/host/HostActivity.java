@@ -2,11 +2,15 @@ package dev.pocketmini.host;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Intent;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -20,6 +24,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -31,6 +36,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -46,18 +52,25 @@ import java.util.concurrent.TimeUnit;
  * 两层之间只通过原生消息总线通信：mini.send -> runtime -> mini.onMessage。
  */
 public class HostActivity extends Activity {
-    public static final String VERSION = "0.3.0";
+    public static final String VERSION = "0.5.2";
 
     private FrameLayout root;
     private WebView shellWeb;
     private WebView appWeb;
     private WebView rtWeb;
+    private FrameLayout topBar;
+    private TextView titleView;
+    private FrameLayout.LayoutParams appLp;
     private AppStore store;
     private SystemApi sysApi;
     private MiniDb miniDb;
     private Logs logs;
     private MiniHttp http;
     private int port = 0;
+    private static final int REQ_IMPORT = 6100;
+    private static final int REQ_EXPORT = 6101;
+    private File exportFile;
+    private final ArrayList<String> pageStack = new ArrayList<>();
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String current = null;
@@ -86,7 +99,8 @@ public class HostActivity extends Activity {
         appWeb.setVisibility(View.INVISIBLE);
         appWeb.setAlpha(0f);
         appWeb.addJavascriptInterface(new AppBridge(), "MiniNative");
-        root.addView(appWeb, full());
+        appLp = full();
+        root.addView(appWeb, appLp);
 
         rtWeb = newWebView("runtime");
         rtWeb.setVisibility(View.INVISIBLE);
@@ -94,7 +108,100 @@ public class HostActivity extends Activity {
         FrameLayout.LayoutParams tiny = new FrameLayout.LayoutParams(1, 1);
         root.addView(rtWeb, tiny);
 
+        buildTopBar();
+
         startServer();
+    }
+
+    private int dp(int v) {
+        return Math.round(getResources().getDisplayMetrics().density * v);
+    }
+
+    private void buildTopBar() {
+        topBar = new FrameLayout(this);
+        topBar.setBackgroundColor(0xE60B0F14);
+        topBar.setVisibility(View.GONE);
+
+        TextView back = new TextView(this);
+        back.setText("\u2039");
+        back.setTextSize(30);
+        back.setTextColor(0xFFE8EEF5);
+        back.setGravity(Gravity.CENTER);
+        back.setIncludeFontPadding(false);
+        back.setContentDescription("返回");
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(dp(56), dp(48), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        topBar.addView(back, blp);
+        back.setOnClickListener(v -> navBack());
+
+        titleView = new TextView(this);
+        titleView.setTextSize(13);
+        titleView.setTextColor(0xFFCFE3EE);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        tlp.leftMargin = dp(56);
+        tlp.rightMargin = dp(16);
+        topBar.addView(titleView, tlp);
+
+        root.addView(topBar, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP));
+    }
+
+    private void setBarVisible(boolean visible) {
+        if (topBar == null) return;
+        topBar.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (appLp != null) {
+            appLp.topMargin = visible ? dp(48) : 0;
+            appWeb.setLayoutParams(appLp);
+        }
+    }
+
+    private boolean manifestFullscreen() {
+        JSONObject m = store.manifest(current);
+        return m != null && m.optBoolean("fullscreen", false);
+    }
+
+    public void navigateTo(String path) {
+        runOnUi(() -> {
+            if (current == null) return;
+            try {
+                File base = store.dir(current).getCanonicalFile();
+                File f = new File(base, path == null ? "" : path).getCanonicalFile();
+                if (!f.getPath().startsWith(base.getPath() + File.separator)) throw new Exception("路径越界");
+                if (!f.isFile()) throw new Exception("页面不存在: " + path);
+                String url = "file://" + f.getAbsolutePath();
+                pushPage(url);
+                appWeb.loadUrl(url);
+            } catch (Throwable e) {
+                toast("跳转失败: " + e.getMessage());
+            }
+        });
+    }
+
+    public void navBack() {
+        runOnUi(() -> {
+            if (current == null) return;
+            if (pageStack.size() > 1) {
+                pageStack.remove(pageStack.size() - 1);
+                appWeb.loadUrl(pageStack.get(pageStack.size() - 1));
+            } else {
+                closeApp(true);
+            }
+        });
+    }
+
+    /** 只认本小程序目录里的 file:// 页面；<a href>、location.href、mini.navigate 都走这里记栈。 */
+    private void trackPage(String tag, String url) {
+        if (!"app".equals(tag) || url == null || !url.startsWith("file:") || current == null) return;
+        pushPage(url);
+    }
+
+    private void pushPage(String url) {
+        if (!pageStack.isEmpty() && pageStack.get(pageStack.size() - 1).equals(url)) return;
+        pageStack.add(url);
+        while (pageStack.size() > 50) pageStack.remove(0);
     }
 
     private static FrameLayout.LayoutParams full() {
@@ -122,6 +229,11 @@ public class HostActivity extends Activity {
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         w.setVerticalScrollBarEnabled(false);
         w.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap favicon) {
+                trackPage(tag, url);
+            }
+
             @Override
             public void onPageFinished(WebView v, String url) {
                 onPageLoaded(tag, url);
@@ -223,13 +335,13 @@ public class HostActivity extends Activity {
             if (current != null) closeApp(false);
             current = id;
             booted = false;
+            pageStack.clear();
             final int token = ++launchToken;
 
             emit(simple("launch", id));
             progress(token, 0.04, "读取清单");
             appWeb.setVisibility(View.INVISIBLE);
             appWeb.setAlpha(0f);
-            appWeb.loadUrl("about:blank");
             progress(token, 0.12, "启动 JS 运行时");
             rtWeb.loadUrl("file:///android_asset/runtime/runtime.html");
 
@@ -254,7 +366,10 @@ public class HostActivity extends Activity {
             return;
         }
         progress(token, 0.62, "加载界面");
-        appWeb.loadUrl("file://" + f.getAbsolutePath());
+        String url = "file://" + f.getAbsolutePath();
+        pageStack.clear();
+        pageStack.add(url);
+        appWeb.loadUrl(url);
     }
 
     private void finishLaunch(int token) {
@@ -262,6 +377,9 @@ public class HostActivity extends Activity {
         if (appWeb.getVisibility() == View.VISIBLE && appWeb.getAlpha() > 0.5f) return;
         progress(token, 1.0, "就绪");
         emit(simple("opened", current));
+        JSONObject m = store.manifest(current);
+        if (titleView != null) titleView.setText(m == null ? current : m.optString("name", current));
+        setBarVisible(!manifestFullscreen());
         appWeb.setVisibility(View.VISIBLE);
         appWeb.setAlpha(0f);
         appWeb.animate().alpha(1f).setDuration(220).start();
@@ -274,6 +392,7 @@ public class HostActivity extends Activity {
         launchToken++;
         current = null;
         booted = false;
+        pageStack.clear();
         appWeb.setVisibility(View.INVISIBLE);
         appWeb.setAlpha(0f);
         appWeb.loadUrl("about:blank");
@@ -291,9 +410,11 @@ public class HostActivity extends Activity {
             launchToken++;
             current = null;
             booted = false;
+            pageStack.clear();
             if (sysApi != null) sysApi.stopAll();
             if (miniDb != null) miniDb.closeAll();
             appWeb.animate().cancel();
+            setBarVisible(false);
             appWeb.setVisibility(View.INVISIBLE);
             appWeb.setAlpha(0f);
             appWeb.loadUrl("about:blank");
@@ -311,6 +432,7 @@ public class HostActivity extends Activity {
             rtWeb.evaluateJavascript("window.__rtBoot&&__rtBoot()", null);
         } else if ("app".equals(tag)) {
             if (current == null) return;
+            if (appWeb.getVisibility() == View.VISIBLE) return; // 小程序内部跳转，不重走启动流程
             final int token = launchToken;
             progress(token, 0.88, "界面已渲染");
             ui.postDelayed(() -> {
@@ -324,7 +446,15 @@ public class HostActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_IMPORT) {
+            importResult(resultCode, data);
+            return;
+        }
+        if (requestCode == REQ_EXPORT) {
+            exportResult(resultCode, data);
+            return;
+        }
         if (sysApi != null) sysApi.onResult(requestCode, resultCode, data);
         super.onActivityResult(requestCode, resultCode, data);
     }
@@ -335,6 +465,95 @@ public class HostActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
+
+    // ---------------- 导入 / 导出 ----------------
+
+    public void exportMiniApp(final String id) {
+        ui.post(() -> new Thread(() -> {
+            try {
+                final File f = store.exportPackage(id);
+                ui.post(() -> {
+                    exportFile = f;
+                    try {
+                        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("application/zip");
+                        i.putExtra(Intent.EXTRA_TITLE, f.getName());
+                        startActivityForResult(i, REQ_EXPORT);
+                    } catch (Throwable e) {
+                        toast("导出失败: " + e.getMessage());
+                    }
+                });
+            } catch (Throwable e) {
+                ui.post(() -> toast("导出失败: " + e.getMessage()));
+            }
+        }, "mini-export").start());
+    }
+
+    public void importMiniApp() {
+        ui.post(() -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                startActivityForResult(i, REQ_IMPORT);
+            } catch (Throwable e) {
+                toast("导入失败: " + e.getMessage());
+            }
+        });
+    }
+
+    private void importResult(int resultCode, Intent data) {
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            toast("已取消导入");
+            return;
+        }
+        final Uri uri = data.getData();
+        new Thread(() -> {
+            try {
+                InputStream in = getContentResolver().openInputStream(uri);
+                if (in == null) throw new Exception("读不到文件");
+                final JSONObject res = store.importPackage(in);
+                ui.post(() -> {
+                    toast("已导入：" + res.optString("name"));
+                    onAppsChanged();
+                });
+            } catch (Throwable e) {
+                ui.post(() -> toast("导入失败: " + e.getMessage()));
+            }
+        }, "mini-import").start();
+    }
+
+    private void exportResult(int resultCode, Intent data) {
+        if (resultCode != RESULT_OK || data == null || data.getData() == null || exportFile == null) {
+            toast("已取消导出");
+            return;
+        }
+        final Uri uri = data.getData();
+        new Thread(() -> {
+            try {
+                OutputStream os = getContentResolver().openOutputStream(uri);
+                if (os == null) throw new Exception("无法写入");
+                final byte[] bytes = AppStore.readBytes(exportFile);
+                try {
+                    os.write(bytes);
+                } finally {
+                    try { os.close(); } catch (Exception ignored) {}
+                }
+                ui.post(() -> toast("已导出 " + (bytes.length / 1024) + " KB"));
+            } catch (Throwable e) {
+                ui.post(() -> toast("导出失败: " + e.getMessage()));
+            }
+        }, "mini-export-write").start();
+    }
+
+    private void toast(String msg) {
+        try {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {
+        }
+    }
+
     public void onAppsChanged() {
         emit(simple("apps", ""));
     }
@@ -342,7 +561,7 @@ public class HostActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (current != null) {
-            closeApp(true);
+            navBack();
             return;
         }
         super.onBackPressed();
@@ -457,6 +676,22 @@ public class HostActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String stats(String id) {
+            JSONObject s = store.stats(id);
+            return s == null ? "{}" : s.toString();
+        }
+
+        @JavascriptInterface
+        public void exportApp(String id) {
+            exportMiniApp(id);
+        }
+
+        @JavascriptInterface
+        public void importApp() {
+            importMiniApp();
+        }
+
+        @JavascriptInterface
         public void log(String msg) {
             logs.add("shell", "INFO", msg);
         }
@@ -511,6 +746,26 @@ public class HostActivity extends Activity {
         @JavascriptInterface
         public void log(String level, String msg) {
             logs.add(current, level == null ? "INFO" : level, msg);
+        }
+
+        @JavascriptInterface
+        public void navigate(String path) {
+            navigateTo(path);
+        }
+
+        @JavascriptInterface
+        public void back() {
+            navBack();
+        }
+
+        @JavascriptInterface
+        public boolean canGoBack() {
+            return appWeb.canGoBack();
+        }
+
+        @JavascriptInterface
+        public void setFullscreen(boolean on) {
+            runOnUi(() -> setBarVisible(!on));
         }
 
         @JavascriptInterface
@@ -620,6 +875,26 @@ public class HostActivity extends Activity {
         @JavascriptInterface
         public boolean exists(String path) {
             return store.exists(current, path);
+        }
+
+        @JavascriptInterface
+        public void navigate(String path) {
+            navigateTo(path);
+        }
+
+        @JavascriptInterface
+        public void back() {
+            navBack();
+        }
+
+        @JavascriptInterface
+        public boolean canGoBack() {
+            return appWeb.canGoBack();
+        }
+
+        @JavascriptInterface
+        public void setFullscreen(boolean on) {
+            runOnUi(() -> setBarVisible(!on));
         }
 
         @JavascriptInterface

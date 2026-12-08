@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>多页面 · 首页</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; padding: 22px 18px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    background: #0B0F14; color: #E8EEF5;
+    background-image: radial-gradient(560px 340px at 92% -6%, rgba(56,189,248,.15), transparent 62%);
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #8A97A6; font-size: 13px; line-height: 1.6; margin: 0 0 18px; }
+  .card { background: #141A22; border: 1px solid rgba(255,255,255,.07); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
+  .k { font-size: 11px; color: #6E7C89; }
+  button {
+    width: 100%; margin-top: 8px; padding: 13px; border-radius: 14px; font: inherit; font-size: 13.5px;
+    background: rgba(255,255,255,.06); color: #DCE7F0; border: 1px solid rgba(255,255,255,.08);
+  }
+  button.primary { background: linear-gradient(120deg, #38BDF8, #2DD4BF); color: #06121A; border: 0; font-weight: 600; }
+  button:active { transform: scale(.98); }
+  .note { margin-top: 14px; font-size: 11px; color: #5F6B76; line-height: 1.6; }
+</style>
+</head>
+<body>
+<h1>多页面 · 首页</h1>
+<p>小程序里也可以有多页。顶栏左上角是宿主的返回按钮，和系统返回键行为一致：能退就退一页，退不了了才回启动台。</p>
+
+<div class="card">
+  <div class="k">当前页</div>
+  <div>index.html</div>
+</div>
+
+<button class="primary" id="to2">打开第二页</button>
+<button id="to3">打开第三页</button>
+<button id="fullOn">全屏（隐藏顶栏）</button>
+<button id="fullOff">退出全屏（显示顶栏）</button>
+
+<div class="note">第二页、第三页各有一个「返回上一页」按钮，走的是 <code>mini.back()</code>。</div>
+
+<script src="_bridge.js"></script>
+<script>
+  document.getElementById("to2").onclick = function () { mini.navigate("about.html"); };
+  document.getElementById("to3").onclick = function () { mini.navigate("third.html"); };
+  document.getElementById("fullOn").onclick = function () { mini.fullscreen(true); };
+  document.getElementById("fullOff").onclick = function () { mini.fullscreen(false); };
+  mini.ready();
+</script>
+</body>
+</html>

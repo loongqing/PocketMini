@@ -45,6 +45,13 @@ public final class Api implements MiniHttp.Handler {
                 return MiniHttp.Resp.error(405, "只支持 GET / POST");
             }
 
+            if (p.equals("/api/apps/import") && "POST".equals(r.method)) {
+                JSONObject res = store.importPackage(new java.io.ByteArrayInputStream(r.body));
+                host.onAppsChanged();
+                logs.add(null, "INFO", "导入小程序 " + res.optString("id"));
+                return MiniHttp.Resp.json(res.toString());
+            }
+
             String base = p.startsWith("/api/apps/") ? "/api/apps/"
                     : p.startsWith("/api/miniapps/") ? "/api/miniapps/" : null;
             if (base != null) {
@@ -62,6 +69,13 @@ public final class Api implements MiniHttp.Handler {
                     store.delete(id);
                     host.onAppsChanged();
                     return MiniHttp.Resp.json("{\"ok\":true,\"id\":\"" + id + "\"}");
+                }
+                if (action.equals("export") && "GET".equals(r.method)) {
+                    java.io.File f = store.exportPackage(id);
+                    MiniHttp.Resp resp = new MiniHttp.Resp();
+                    resp.type = "application/zip";
+                    resp.body = AppStore.readBytes(f);
+                    return resp;
                 }
                 if (action.equals("launch") && "POST".equals(r.method)) {
                     if (store.manifest(id) == null) return MiniHttp.Resp.error(404, "找不到小程序: " + id);

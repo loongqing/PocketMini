@@ -229,6 +229,12 @@
     }
   };
 
+  // ---------- 页面导航 ----------
+  mini.navigate = function (path) { N.navigate(String(path)); };
+  mini.back = function () { N.back(); };
+  mini.canBack = function () { return !!N.canGoBack(); };
+  mini.fullscreen = function (on) { N.setFullscreen(!!on); };
+
   mini.host = N.host ? N.host() : "";
 
   window.mini = mini;

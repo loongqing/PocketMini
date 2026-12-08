@@ -1,7 +1,7 @@
 # 口袋小程序 · PocketMini
 
-> Android 手机上的小程序宿主。一个 83 KB 的 APK：大图标启动台 + 双 WebView 容器 + 自带 MCP 服务。
-> 直接下载：[dist/PocketMini-v0.3.0.apk](dist/PocketMini-v0.3.0.apk)
+> Android 手机上的小程序宿主。一个 91 KB 的 APK：大图标启动台 + 双 WebView 容器 + 自带 MCP 服务。
+> 直接下载：[dist/PocketMini-v0.5.2.apk](dist/PocketMini-v0.5.2.apk)
 
 <p>
   <img src="docs/screenshots/launcher.png" width="240" alt="启动台">
@@ -13,7 +13,7 @@ Android 手机上的**小程序宿主**：打开 App 看到一排大图标，点
 电脑上的 agent 可以通过 **MCP** 或 HTTP 直接把小程序推到手机上并启动。
 
 ```
-┌────────────────────────── 手机 App（一个 APK，纯 Java，83 KB）──────────────────────────┐
+┌────────────────────────── 手机 App（一个 APK，纯 Java，91 KB）──────────────────────────┐
 │  启动台 WebView            小程序界面 WebView            隐藏 JS 运行时 WebView          │
 │  shell/index.html   消息    apps/<id>/index.html   消息    runtime.js + apps/<id>/app.js  │
 │  大图标 / 进度条     ◄────  (DOM，随便写 HTML)     ────►  (V8，node 风格 shim，无 DOM)   │
@@ -29,7 +29,7 @@ Android 手机上的**小程序宿主**：打开 App 看到一排大图标，点
 ## 为什么是这套方案
 
 - **不引入 QuickJS / Node 二进制**：Android WebView 自带 V8，直接用第二个隐藏 WebView 当后端容器。
-  APK 只有 83 KB，冷启动快，跨机型稳定。
+  APK 只有 91 KB，冷启动快，跨机型稳定。
 - **前端就是 WebView**：小程序界面是普通 HTML/CSS/JS，不需要学新框架。
 - **两层隔离**：界面层拿不到后端闭包，后端层拿不到 DOM，只能通过消息通信——这就是最小可用的"容器"。
 - **一个 HTTP 服务搞定推送**：不需要数据线、adb、扫码。
@@ -51,7 +51,9 @@ Android 手机上的**小程序宿主**：打开 App 看到一排大图标，点
 | 电脑 CLI：`status/list/deploy/launch/rm/logs/shot` | ✅ |
 | MCP stdio 桥，给 Claude Desktop 之类的 agent 直接用 | ✅ |
 | 截图接口（agent 可以确认画面真的渲染出来了） | ✅ |
-| 内置四个示例：`hello`、`counter`、`system`（系统能力）、`notes`（SQLite） | ✅ |
+| 内置五个示例：`hello`、`counter`、`system`、`notes`（SQLite）、`pages`（多页面） | ✅ |
+| 小程序导入导出（`.pmpkg`）、长按详情、体积统计、两步删除 | ✅ |
+| 多页面跳转、宿主顶栏返回（与系统返回一致）、全屏开关 | ✅ |
 | iOS / 后台常驻 / 签名校验 | ❌ 未做 |
 
 ## 构建
@@ -72,7 +74,8 @@ bash build.sh          # -> build/PocketMini.apk
 
 1. 打开「口袋小程序」，右上角胶囊显示 `http://192.168.x.x:8790`，点一下复制。
 2. 点一个大图标，看进度条走完，就进入小程序。
-3. 返回键回启动台，长按图标可删除。
+3. 返回键回启动台；长按图标看详情（版本、体积、文件数），可打开 / 导出 / 删除（两次确认）。
+4. 右上角「导入」可以选一个 `.pmpkg` 包安装。
 
 ### 电脑推送 / 启动
 
@@ -236,6 +239,23 @@ pocketmini/
 ├── tools/miniapp-mcp.mjs        # MCP stdio 桥
 └── docs/PROTOCOL.md
 ```
+
+## 开发与测试
+
+```bash
+bash build.sh            # 出 APK（不需要 Gradle）
+npm i                    # 只装测试用的 jsdom
+npm run test:shell       # 启动台的回归测试：长按 / 详情 / 导出 / 两步删除
+```
+
+启动台是纯 JS，改完 `launcher.js` 可以先跑 `npm run test:shell` 再装到手机，省一次重装。
+
+## 页面与返回
+
+- 小程序可以有多页，`<a href>`、`location.href`、`mini.navigate()` 都会进宿主自己维护的页面栈；
+- 顶栏 `‹` 和系统返回键等价：栈深 > 1 就退一页，否则关闭小程序回启动台；
+- `mini.json` 里 `"fullscreen": true` 默认不显示顶栏，运行时也能 `mini.fullscreen(true/false)`；
+- 页面栈最多 50 层，避免死循环跳转。
 
 ## 开发 skill
 

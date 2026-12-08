@@ -2,7 +2,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var grid = $("#grid"), empty = $("#empty"), overlay = $("#overlay");
   var sheetWrap = $("#sheetWrap");
-  var state = { apps: [], status: {}, pending: null, deleting: null };
+  var state = { apps: [], status: {}, pending: null, detail: null, deleteArm: false };
   var poll = null;
 
   function esc(s) {
@@ -142,26 +142,52 @@
   };
 
   // 点击 / 长按
-  var pressTimer = null, longFired = false, startX = 0, startY = 0;
+  // Android WebView 里长按会先触发 contextmenu，有时还会顺手发 pointercancel，
+  // 所以两个入口都接：定时器（480ms）+ contextmenu 兜底，pointerleave 不再取消。
+  var pressTimer = null, longFired = false, startX = 0, startY = 0, pressEl = null;
 
-  grid.addEventListener("pointerdown", function (e) {
-    var t = e.target.closest(".tile");
-    if (!t) return;
-    startX = e.clientX; startY = e.clientY;
+  function beginPress(t, x, y) {
+    clearTimeout(pressTimer);
     longFired = false;
+    pressEl = t;
+    startX = x;
+    startY = y;
+    t.classList.add("pressing");
     var id = t.dataset.id;
     pressTimer = setTimeout(function () {
       longFired = true;
-      askDelete(id);
-    }, 560);
+      t.classList.remove("pressing");
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+      showDetail(id);
+    }, 480);
+  }
+
+  function endPress() {
+    clearTimeout(pressTimer);
+    if (pressEl) pressEl.classList.remove("pressing");
+    pressEl = null;
+  }
+
+  grid.addEventListener("pointerdown", function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    var t = e.target.closest(".tile");
+    if (!t) return;
+    beginPress(t, e.clientX, e.clientY);
   });
   grid.addEventListener("pointermove", function (e) {
-    if (Math.abs(e.clientX - startX) > 12 || Math.abs(e.clientY - startY) > 12) {
-      clearTimeout(pressTimer);
-    }
+    if (!pressEl) return;
+    if (Math.abs(e.clientX - startX) > 18 || Math.abs(e.clientY - startY) > 18) endPress();
   });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) {
-    grid.addEventListener(t, function () { clearTimeout(pressTimer); });
+  ["pointerup", "pointercancel"].forEach(function (name) {
+    grid.addEventListener(name, endPress);
+  });
+  grid.addEventListener("contextmenu", function (e) {
+    var t = e.target.closest(".tile");
+    e.preventDefault();
+    if (!t) return;
+    longFired = true;
+    endPress();
+    showDetail(t.dataset.id);
   });
   grid.addEventListener("click", function (e) {
     var t = e.target.closest(".tile");
@@ -171,24 +197,70 @@
     MiniHost.launch(t.dataset.id);
   });
 
-  // 删除确认
-  function askDelete(id) {
+  // 详情 / 管理
+  function fmtSize(n) {
+    if (!n) return "0 B";
+    if (n < 1024) return n + " B";
+    if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+    return (n / 1048576).toFixed(2) + " MB";
+  }
+
+  function showDetail(id) {
     var app = findApp(id);
     if (!app) return;
-    state.deleting = id;
-    $("#sheetTitle").textContent = "删除「" + app.name + "」？";
+    var s = {};
+    try { s = JSON.parse(MiniHost.stats(id) || "{}"); } catch (e) { s = {}; }
+    state.detail = id;
+    state.deleteArm = false;
+    $("#dName").textContent = app.name;
+    $("#dMeta").textContent = "v" + (app.version || "1.0.0") + " · " + fmtSize(s.bytes || 0) +
+      " · " + (s.files || 0) + " 个文件";
+    $("#dDesc").textContent = (app.description ? app.description + "\n" : "") + "id: " + app.id;
+    $("#dIco").innerHTML = iconHtml(app);
+    var del = $("#dDelete");
+    del.textContent = "删除";
+    del.classList.remove("armed");
     sheetWrap.hidden = false;
   }
+
   function closeSheet() {
-    state.deleting = null;
+    state.detail = null;
+    state.deleteArm = false;
     sheetWrap.hidden = true;
   }
-  $("#sheetDelete").addEventListener("click", function () {
-    var id = state.deleting;
+
+  $("#dOpen").addEventListener("click", function () {
+    var id = state.detail;
     closeSheet();
-    if (id) { MiniHost.remove(id); setTimeout(loadApps, 120); }
+    if (id) MiniHost.launch(id);
   });
-  $("#sheetCancel").addEventListener("click", closeSheet);
+  $("#dExport").addEventListener("click", function () {
+    var id = state.detail;
+    closeSheet();
+    if (id) MiniHost.exportApp(id);
+  });
+  $("#dDelete").addEventListener("click", function () {
+    var id = state.detail;
+    if (!id) return;
+    var btn = $("#dDelete");
+    if (!state.deleteArm) {
+      state.deleteArm = true;
+      btn.textContent = "确认删除";
+      btn.classList.add("armed");
+      setTimeout(function () {
+        if (state.detail === id) {
+          btn.textContent = "删除";
+          btn.classList.remove("armed");
+          state.deleteArm = false;
+        }
+      }, 3000);
+      return;
+    }
+    closeSheet();
+    MiniHost.remove(id);
+    setTimeout(loadApps, 150);
+  });
+  $("#dClose").addEventListener("click", closeSheet);
   sheetWrap.addEventListener("click", function (e) {
     if (e.target === sheetWrap) closeSheet();
   });
@@ -197,6 +269,9 @@
   $("#ovBack").addEventListener("click", function () {
     hideOverlay();
     MiniHost.close();
+  });
+  $("#import").addEventListener("click", function () {
+    MiniHost.importApp();
   });
   $("#refresh").addEventListener("click", function () {
     loadApps();

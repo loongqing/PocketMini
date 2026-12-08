@@ -1,0 +1,9 @@
+{
+  "id": "pages",
+  "name": "多页面",
+  "version": "1.0.0",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "backend": "app.js",
+  "description": "页面跳转、返回上一页、全屏开关；返回键与系统返回一致。"
+}

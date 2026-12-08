@@ -1,0 +1,12 @@
+{
+  "name": "pocketmini",
+  "private": true,
+  "version": "0.5.2",
+  "type": "module",
+  "scripts": {
+    "test:shell": "node tools/test-shell.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0"
+  }
+}

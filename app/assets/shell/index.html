@@ -26,7 +26,10 @@
   <main>
     <div class="section-title">
       <span>小程序</span>
-      <button class="link" id="refresh" type="button">刷新</button>
+      <div class="links">
+        <button class="link" id="import" type="button">导入</button>
+        <button class="link" id="refresh" type="button">刷新</button>
+      </div>
     </div>
     <div class="grid" id="grid"></div>
     <div class="empty" id="empty" hidden>
@@ -53,10 +56,20 @@
 
   <div class="sheet-wrap" id="sheetWrap" hidden>
     <div class="sheet">
-      <div class="sheet-title" id="sheetTitle">删除这个小程序？</div>
-      <div class="sheet-sub">该小程序的文件和本地数据会一起删除。</div>
-      <button class="danger" id="sheetDelete" type="button">删除</button>
-      <button class="ghost" id="sheetCancel" type="button">取消</button>
+      <div class="sheet-head">
+        <div class="d-ico" id="dIco"></div>
+        <div class="d-info">
+          <div class="sheet-title" id="dName">—</div>
+          <div class="sheet-sub" id="dMeta">—</div>
+        </div>
+      </div>
+      <p class="sheet-desc" id="dDesc"></p>
+      <div class="actions">
+        <button class="ghost" id="dOpen" type="button">打开</button>
+        <button class="ghost" id="dExport" type="button">导出</button>
+        <button class="ghost danger" id="dDelete" type="button">删除</button>
+      </div>
+      <button class="ghost wide" id="dClose" type="button">关闭</button>
     </div>
   </div>
 

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>多页面 · 第二页</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; padding: 22px 18px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    background: #0B0F14; color: #E8EEF5;
+    background-image: radial-gradient(560px 340px at 8% -6%, rgba(45,212,191,.15), transparent 62%);
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #8A97A6; font-size: 13px; line-height: 1.6; margin: 0 0 18px; }
+  .card { background: #141A22; border: 1px solid rgba(255,255,255,.07); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
+  .k { font-size: 11px; color: #6E7C89; }
+  button {
+    width: 100%; margin-top: 8px; padding: 13px; border-radius: 14px; font: inherit; font-size: 13.5px;
+    background: rgba(255,255,255,.06); color: #DCE7F0; border: 1px solid rgba(255,255,255,.08);
+  }
+  button.primary { background: linear-gradient(120deg, #2DD4BF, #38BDF8); color: #06121A; border: 0; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>第二页</h1>
+<p>这一页是独立 HTML，通过 <code>mini.navigate("about.html")</code> 进来的。</p>
+
+<div class="card">
+  <div class="k">当前页</div>
+  <div>about.html</div>
+</div>
+
+<button class="primary" id="back">返回上一页</button>
+<button id="to3">继续去第三页</button>
+
+<script src="_bridge.js"></script>
+<script>
+  document.getElementById("back").onclick = function () { mini.back(); };
+  document.getElementById("to3").onclick = function () { mini.navigate("third.html"); };
+  mini.ready();
+</script>
+</body>
+</html>

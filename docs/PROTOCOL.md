@@ -136,6 +136,28 @@ fs.unlink("data/a.txt");
 
 共享存储（`mini.storage`）是**跨小程序**的，属于用户主动授权的公共区域，不在隔离范围内。
 
+## 3.7 页面导航与顶栏
+
+小程序可以有多个 HTML 页面。小程序运行时，宿主顶部会显示一条 48dp 的返回栏（`‹` + 名称）。
+
+| API | 说明 |
+| --- | --- |
+| `mini.navigate(path)` | 跳到本小程序内的另一个页面（相对路径，越界会被拒） |
+| `mini.back()` | 返回上一页；栈空则关闭小程序回启动台 |
+| `mini.canBack()` | 当前是否还能返回 |
+| `mini.fullscreen(true / false)` | 隐藏 / 显示宿主顶栏 |
+
+`mini.json` 加 `"fullscreen": true` 可以让这个小程序默认不显示顶栏。
+
+行为约定：
+
+- 宿主**自己维护页面栈**（最多 50 层），不依赖 WebView 历史——`about:blank`、上一个打开过的页面都不会混进来；
+- 顶栏的 `‹` 和系统返回键走同一套逻辑：栈深 > 1 就弹栈并加载上一页，否则关闭小程序回启动台；
+- `<a href>`、`location.href`、`mini.navigate` 都会入栈（`onPageStarted` 里按 URL 去重后记录）；
+- 顶栏显示时 WebView 会留出 48dp，不会盖住页面内容；
+- 每个页面都要自己引 `_bridge.js`，否则 `window.mini` 不存在；
+- 全屏只隐藏宿主顶栏，不影响系统状态栏和手势。
+
 ## 4. 启动时序
 
 | 进度 | 阶段 | 触发 |
@@ -162,6 +184,8 @@ fs.unlink("data/a.txt");
 | POST | `/api/apps` | 安装，body 见下 |
 | DELETE | `/api/apps/{id}` | 删除 |
 | POST | `/api/apps/{id}/launch` | 启动 |
+| GET | `/api/apps/{id}/export` | 导出 `.pmpkg`（zip 二进制） |
+| POST | `/api/apps/import` | 导入 `.pmpkg`，body 直接是 zip 字节，`Content-Type: application/zip` |
 | GET | `/api/apps/{id}/manifest` | 读清单 |
 | GET | `/api/logs?limit=100` | 日志（最多 600 条环形缓冲） |
 | GET | `/api/screenshot` | `{ok,png:"base64"}`，取当前可见 WebView |
@@ -181,6 +205,31 @@ fs.unlink("data/a.txt");
 
 `encoding` 为 `base64` 时 `files` 的值按 base64 解码（CLI 默认这么干，二进制安全）。
 单包上限 48 MB，路径不能含 `..`、不能绝对路径。
+
+## 5.5 小程序包（.pmpkg）与导入导出
+
+`.pmpkg` 就是 zip，内容是小程序目录本身：
+
+```
+mini.json
+index.html
+app.js
+icon.svg
+...其它资源
+```
+
+- 导出时**不含** `data/`（键值存储）、`media/`（拍照/选的文件）、`.data/`、`_bridge.js`；
+- 允许压缩包里再套一层目录（比如把 `myapp/` 整个压缩），导入时会自动识别唯一的顶层目录；
+- 导入会覆盖同 `id` 的已有小程序，不做版本比较；
+- 路径校验和单包上限（96MB 解压后）与安装接口一致。
+
+界面上的入口：启动台右上角「导入」；长按任意小程序 → 详情面板里「导出 / 打开 / 删除」。
+电脑上：
+
+```bash
+node tools/miniapp-cli.mjs export hello -o hello.pmpkg --host 192.168.1.5
+node tools/miniapp-cli.mjs import hello.pmpkg --host 192.168.1.5
+```
 
 ## 6. MCP
 
