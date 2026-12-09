@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit;
  * 两层之间只通过原生消息总线通信：mini.send -> runtime -> mini.onMessage。
  */
 public class HostActivity extends Activity {
-    public static final String VERSION = "0.5.2";
+    public static final String VERSION = "0.6.1";
 
     private FrameLayout root;
     private WebView shellWeb;
@@ -119,13 +119,13 @@ public class HostActivity extends Activity {
 
     private void buildTopBar() {
         topBar = new FrameLayout(this);
-        topBar.setBackgroundColor(0xE60B0F14);
+        topBar.setBackgroundColor(0xF20D0D0D);
         topBar.setVisibility(View.GONE);
 
         TextView back = new TextView(this);
         back.setText("\u2039");
-        back.setTextSize(30);
-        back.setTextColor(0xFFE8EEF5);
+        back.setTextSize(32);
+        back.setTextColor(0xFFFAFAFA);
         back.setGravity(Gravity.CENTER);
         back.setIncludeFontPadding(false);
         back.setContentDescription("返回");
@@ -134,8 +134,9 @@ public class HostActivity extends Activity {
         back.setOnClickListener(v -> navBack());
 
         titleView = new TextView(this);
-        titleView.setTextSize(13);
-        titleView.setTextColor(0xFFCFE3EE);
+        titleView.setTextSize(12);
+        titleView.setLetterSpacing(0.04f);
+        titleView.setTextColor(0xFFB3B3B3);
         titleView.setSingleLine(true);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(
@@ -144,6 +145,15 @@ public class HostActivity extends Activity {
         tlp.leftMargin = dp(56);
         tlp.rightMargin = dp(16);
         topBar.addView(titleView, tlp);
+
+        View hair = new View(this);
+        hair.setBackgroundColor(0xFF383838);
+        topBar.addView(hair, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(1), Gravity.BOTTOM));
+
+        View accent = new View(this);
+        accent.setBackgroundColor(0xFFFFFA00);
+        topBar.addView(accent, new FrameLayout.LayoutParams(dp(56), dp(1), Gravity.BOTTOM | Gravity.LEFT));
 
         root.addView(topBar, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP));

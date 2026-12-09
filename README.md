@@ -5,8 +5,8 @@
 
 <p>
   <img src="docs/screenshots/launcher.png" width="240" alt="启动台">
-  <img src="docs/screenshots/hello.png" width="240" alt="小程序">
-  <img src="docs/screenshots/counter.png" width="240" alt="计数器">
+  <img src="docs/screenshots/detail.png" width="240" alt="详情面板">
+  <img src="docs/screenshots/progress.png" width="240" alt="启动进度">
 </p>
 
 Android 手机上的**小程序宿主**：打开 App 看到一排大图标，点开就能跑一个小程序，启动过程有进度条；
@@ -239,6 +239,18 @@ pocketmini/
 ├── tools/miniapp-mcp.mjs        # MCP stdio 桥
 └── docs/PROTOCOL.md
 ```
+
+## 视觉
+
+界面按 [endfield-ui](https://github.com/icaruszezen/endfield-ui)（MIT，icaruszezen）的「工业编辑风」重做：
+烟黑底、信号黄、切角与角括号、mono 标签、细密的测绘痕迹。只借用了设计语言与令牌取值，
+没有引入 React/Tailwind，样式全部落在 `app/assets/shell/style.css`（手写 CSS，约 380 行）。
+
+动效照它的令牌来：50 / 200 / 300 / 400 / 600ms，只用 `ease`、`ease-in-out`、`ease-out`、`linear`，不过冲；
+入场一次性（标题擦入、细线拉开、卡片错 24ms 升起、启动面板扫一道信号线），日常交互只换颜色；
+`prefers-reduced-motion` 下全部停在终态。
+
+写小程序时想和宿主同一个风格：`skill/references/endfield.css` 是一份可以直接引的小样式表（令牌 + 切角 + 角括号 + 楔形页签 + 细线）。
 
 ## 开发与测试
 

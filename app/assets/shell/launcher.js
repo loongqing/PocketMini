@@ -16,22 +16,34 @@
     return t ? t.slice(0, 1).toUpperCase() : "?";
   }
 
-  function tileHtml(a) {
+  function tileHtml(a, i) {
     var icon = a.icon
       ? '<img src="' + esc(a.icon) + '" alt="">'
       : '<span class="ph">' + esc(initial(a.name)) + "</span>";
+    var no = ("0" + (i + 1)).slice(-2);
     return '<button class="tile" data-id="' + esc(a.id) + '">' +
+      '<span class="idx">' + no + "</span>" +
       '<div class="ico">' + icon + "</div>" +
       '<div class="nm">' + esc(a.name) + "</div>" +
       '<div class="ver">v' + esc(a.version || "1.0.0") + "</div>" +
       "</button>";
   }
 
+  var firstPaint = true;
+
   function render() {
     grid.innerHTML = state.apps.map(tileHtml).join("");
+    if (firstPaint) {
+      firstPaint = false;
+      setTimeout(function () { grid.classList.add("settled"); }, 1000);
+    } else {
+      grid.classList.add("settled");
+    }
     var none = state.apps.length === 0;
     empty.hidden = !none;
     grid.hidden = none;
+    var count = $("#secCount");
+    if (count) count.textContent = ("0" + state.apps.length).slice(-2);
   }
 
   function loadApps() {
@@ -51,14 +63,16 @@
     }
     var s = state.status;
     var pill = $("#status");
+    var addr = $("#footAddr");
     if (s.port) {
       $("#statusText").textContent = (s.ip || "127.0.0.1") + ":" + s.port;
+      if (addr) addr.textContent = "http://" + (s.ip || "127.0.0.1") + ":" + s.port + "/mcp";
       pill.classList.add("ok");
-      $("#hint").textContent = "电脑推送：node tools/miniapp-cli.mjs deploy ./examples/hello --host " +
-        (s.ip || "127.0.0.1");
+      $("#hint").textContent = "推送：miniapp-cli deploy <目录> --host " + (s.ip || "127.0.0.1");
       if (poll) { clearInterval(poll); poll = null; }
     } else {
       $("#statusText").textContent = "服务启动中…";
+      if (addr) addr.textContent = "—";
     }
   }
 
@@ -87,7 +101,10 @@
   }
 
   function setProgress(v, stage) {
-    $("#ovBar").style.width = Math.max(2, Math.min(100, v || 0)) + "%";
+    var pct = Math.max(0, Math.min(100, v || 0));
+    $("#ovBar").style.width = Math.max(2, pct) + "%";
+    var pctEl = $("#ovPct");
+    if (pctEl) pctEl.textContent = Math.round(pct) + "%";
     if (stage) $("#ovStage").textContent = stage;
   }
 

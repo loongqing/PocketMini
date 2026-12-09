@@ -1,0 +1,128 @@
+/* 工业编辑风 · 给小程序界面用的一小块 CSS
+   参考 endfield-ui（MIT，icaruszezen/endfield-ui），只取设计语言，不含其组件代码。
+   用法：把这个文件复制进小程序目录，<link rel="stylesheet" href="endfield.css"> */
+
+:root {
+  /* 暗色（宿主默认） */
+  --ef-surface: #141414;
+  --ef-sunken: #000000;
+  --ef-raised: #1f1f1f;
+  --ef-muted: #282828;
+  --ef-ink: #fafafa;
+  --ef-ink-2: #b3b3b3;
+  --ef-ink-3: #8a8a8a;
+  --ef-ink-4: #626262;
+  --ef-line: #383838;
+  --ef-line-strong: #626262;
+  --ef-action: #fffa00;
+  --ef-on-action: #191919;
+  --ef-danger: #f74040;
+
+  --ef-mono: ui-monospace, "SF Mono", "Roboto Mono", "Droid Sans Mono", monospace;
+
+  /* 动效：短、硬、不过冲 */
+  --ef-instant: 50ms;
+  --ef-fast: 200ms;
+  --ef-base: 300ms;
+  --ef-slow: 400ms;
+  --ef-slower: 600ms;
+  --ef-std: ease;
+  --ef-emph: ease-in-out;
+  --ef-exit: ease-out;
+}
+
+/* 亮色主题：在任意容器加 data-theme="light" */
+[data-theme="light"] {
+  --ef-surface: #ffffff;
+  --ef-sunken: #f2f2f2;
+  --ef-raised: #fafafa;
+  --ef-muted: #e6e6e6;
+  --ef-ink: #191919;
+  --ef-ink-2: #626262;
+  --ef-ink-3: #8a8a8a;
+  --ef-ink-4: #b3b3b3;
+  --ef-line: #d9d9d9;
+  --ef-line-strong: #b3b3b3;
+  --ef-action: #fffa00;
+  --ef-on-action: #191919;
+  --ef-danger: #de0909;
+}
+
+body.ef {
+  margin: 0; min-height: 100vh;
+  background: #0d0d0d; color: var(--ef-ink);
+  font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 英文负责结构：小号等宽、大写、拉开字距 */
+.ef-mono {
+  font-family: var(--ef-mono); font-size: 9px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--ef-ink-4);
+}
+
+/* 切角：右上角 10px */
+.ef-cut { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+/* 大一点的切口 */
+.ef-cut-lg { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%); }
+
+/* 四角 L 形括号（宿主自己要有 position: relative） */
+.ef-brackets { position: relative; }
+.ef-brackets::after {
+  content: ""; position: absolute; inset: 5px; pointer-events: none;
+  background:
+    linear-gradient(var(--ef-action), var(--ef-action)) left top / 12px 1px no-repeat,
+    linear-gradient(var(--ef-action), var(--ef-action)) left top / 1px 12px no-repeat,
+    linear-gradient(var(--ef-action), var(--ef-action)) right top / 12px 1px no-repeat,
+    linear-gradient(var(--ef-action), var(--ef-action)) right top / 1px 12px no-repeat,
+    linear-gradient(var(--ef-action), var(--ef-action)) left bottom / 12px 1px no-repeat,
+    linear-gradient(var(--ef-action), var(--ef-action)) left bottom / 1px 12px no-repeat,
+    linear-gradient(var(--ef-action), var(--ef-action)) right bottom / 12px 1px no-repeat,
+    linear-gradient(var(--ef-action), var(--ef-action)) right bottom / 1px 12px no-repeat;
+  opacity: .5;
+  transition: opacity var(--ef-base) var(--ef-std) 100ms;
+}
+
+/* 楔形页签 */
+.ef-tab {
+  display: inline-block; padding: 6px 16px 6px 10px;
+  background: var(--ef-action); color: var(--ef-on-action);
+  font-size: 12.5px; font-weight: 600; letter-spacing: .06em;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 100%, 0 100%);
+}
+
+/* 四段细线：黄 / 白 / 灰 / 深灰 */
+.ef-rule { display: flex; gap: 2px; height: 3px; }
+.ef-rule i { display: block; height: 100%; }
+.ef-rule i:nth-child(1) { width: 34%; background: var(--ef-action); }
+.ef-rule i:nth-child(2) { width: 22%; background: var(--ef-ink); }
+.ef-rule i:nth-child(3) { width: 18%; background: var(--ef-line-strong); }
+.ef-rule i:nth-child(4) { flex: 1; background: var(--ef-muted); }
+
+/* 45° 斜纹底 */
+.ef-hatch {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 6px);
+}
+
+/* 镂空巨字 */
+.ef-ghost {
+  color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, .13);
+  font-family: var(--ef-mono); font-weight: 800; letter-spacing: .02em;
+}
+
+/* 等宽数字 */
+.ef-num { font-family: var(--ef-mono); font-variant-numeric: tabular-nums; }
+
+/* 面板/卡片的最基本状态：平面、细线、不圆角、不投影 */
+.ef-panel { background: var(--ef-surface); border: 1px solid var(--ef-line); padding: 16px; }
+
+/* 动效：入场擦入，交互只换色 */
+@keyframes ef-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.ef-enter { animation: ef-wipe var(--ef-slow) var(--ef-exit) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important; animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}

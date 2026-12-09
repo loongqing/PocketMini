@@ -8,54 +8,69 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <div class="logo">
-        <i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>
-      </div>
-      <div>
-        <h1>口袋小程序</h1>
-        <p class="sub">PocketMini · 手机上的小程序宿主</p>
-      </div>
+  <div class="dots" aria-hidden="true"></div>
+
+  <header class="hud">
+    <div class="hud-top">
+      <p class="crumb">// POCKETMINI&nbsp;&nbsp;/&nbsp;&nbsp;本地小程序宿主</p>
+      <button class="sig" id="status" type="button">
+        <i></i><span id="statusText">--</span>
+      </button>
     </div>
-    <button class="pill" id="status" type="button">
-      <span class="dot"></span><span id="statusText">服务启动中…</span>
-    </button>
+
+    <div class="hero">
+      <h1><span class="brk">[</span>口袋小程序<span class="brk">]</span></h1>
+      <p class="hero-en">LOCAL MINIAPP HOST</p>
+    </div>
+
+    <div class="rule" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   </header>
 
   <main>
-    <div class="section-title">
-      <span>小程序</span>
-      <div class="links">
-        <button class="link" id="import" type="button">导入</button>
-        <button class="link" id="refresh" type="button">刷新</button>
+    <div class="section-head">
+      <span class="tab">小程序</span>
+      <span class="sec-en">MINIAPPS / <b id="secCount">00</b></span>
+      <div class="sec-actions">
+        <button class="btn-sm" id="import" type="button">导入</button>
+        <button class="btn-sm" id="refresh" type="button">刷新</button>
       </div>
     </div>
+
     <div class="grid" id="grid"></div>
+
     <div class="empty" id="empty" hidden>
-      <div class="empty-ico">＋</div>
-      <p>还没有小程序</p>
-      <p class="dim">在电脑上运行<br><code>node tools/miniapp-cli.mjs deploy ./examples/hello</code><br>把它推送到这台手机</p>
+      <div class="empty-ghost">EMPTY</div>
+      <p class="empty-t">还没有小程序</p>
+      <p class="empty-s">在电脑上推送，或者点右上角「导入」选一个 .pmpkg</p>
+      <code>node tools/miniapp-cli.mjs deploy ./examples/hello</code>
     </div>
   </main>
 
-  <footer>
+  <footer class="hud-foot">
     <div class="hint" id="hint">等待局域网服务…</div>
-    <div class="foot-dim">MCP · 电脑 agent 可直接推送并启动小程序</div>
+    <div class="foot-row">
+      <span class="foot-k">MCP</span>
+      <span class="foot-v" id="footAddr">—</span>
+    </div>
   </footer>
 
   <div class="overlay" id="overlay" hidden>
-    <div class="panel">
+    <div class="panel brackets">
+      <p class="panel-en">LAUNCHING</p>
       <div class="ov-ico" id="ovIco"></div>
       <div class="ov-name" id="ovName">小程序</div>
       <div class="bar"><i id="ovBar"></i></div>
-      <div class="ov-stage" id="ovStage">准备中…</div>
-      <button class="ghost" id="ovBack" type="button">返回</button>
+      <div class="ov-meta">
+        <span class="ov-stage" id="ovStage">准备中…</span>
+        <span class="ov-pct" id="ovPct">0%</span>
+      </div>
+      <button class="ghost" id="ovBack" type="button">取消</button>
     </div>
   </div>
 
   <div class="sheet-wrap" id="sheetWrap" hidden>
-    <div class="sheet">
+    <div class="sheet brackets">
+      <p class="panel-en">DETAIL</p>
       <div class="sheet-head">
         <div class="d-ico" id="dIco"></div>
         <div class="d-info">
@@ -65,9 +80,9 @@
       </div>
       <p class="sheet-desc" id="dDesc"></p>
       <div class="actions">
-        <button class="ghost" id="dOpen" type="button">打开</button>
-        <button class="ghost" id="dExport" type="button">导出</button>
-        <button class="ghost danger" id="dDelete" type="button">删除</button>
+        <button class="act primary" id="dOpen" type="button">打开</button>
+        <button class="act" id="dExport" type="button">导出</button>
+        <button class="act danger" id="dDelete" type="button">删除</button>
       </div>
       <button class="ghost wide" id="dClose" type="button">关闭</button>
     </div>
